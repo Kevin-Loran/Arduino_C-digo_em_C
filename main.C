@@ -1,12 +1,11 @@
 #define PINO_UMIDADE   A0
-#define PINO_LUZ       A1
 #define PINO_BOTAO     2
+#define PINO_NIVEL     3
 #define PINO_BOMBA     8
 #define PINO_ALERTA    9
 
 #define UMIDADE_LIGA     30
 #define UMIDADE_DESLIGA  60
-#define LUZ_FORTE        700
 
 int bombaLigada = 0;
 unsigned long ultimoPisca = 0;
@@ -17,12 +16,12 @@ int lerUmidade(void) {
   return map(leitura, 0, 1023, 0, 100);
 }
 
-int lerLuz(void) {
-  return analogRead(PINO_LUZ);
-}
-
 int botaoPressionado(void) {
   return digitalRead(PINO_BOTAO) == LOW;
+}
+
+int caixaComAgua(void) {
+  return digitalRead(PINO_NIVEL) == LOW;
 }
 
 void piscarAlerta(void) {
@@ -35,6 +34,7 @@ void piscarAlerta(void) {
 
 void setup() {
   pinMode(PINO_BOTAO, INPUT_PULLUP);
+  pinMode(PINO_NIVEL, INPUT_PULLUP);
   pinMode(PINO_BOMBA, OUTPUT);
   pinMode(PINO_ALERTA, OUTPUT);
 
@@ -47,26 +47,27 @@ void setup() {
 
 void loop() {
   int umidade  = lerUmidade();
-  int luz      = lerLuz();
   int manual   = botaoPressionado();
-  int solSeco  = (umidade < UMIDADE_LIGA);
-  int solForte = (luz > LUZ_FORTE);
+  int temAgua  = caixaComAgua();
+  int soloSeco = (umidade < UMIDADE_LIGA);
 
-  if (solSeco && !solForte) {
+  if (!temAgua) {
+    bombaLigada = 0;
+  } else if (soloSeco) {
     bombaLigada = 1;
-  } else if (umidade >= UMIDADE_DESLIGA || solForte) {
+  } else if (umidade >= UMIDADE_DESLIGA) {
     bombaLigada = 0;
   }
 
-  if (manual || bombaLigada) {
+  if (temAgua && (manual || bombaLigada)) {
     digitalWrite(PINO_BOMBA, HIGH);
   } else {
     digitalWrite(PINO_BOMBA, LOW);
   }
 
-  if (solSeco && solForte) {
+  if (!temAgua) {
     piscarAlerta();
-  } else if (solSeco) {
+  } else if (soloSeco) {
     digitalWrite(PINO_ALERTA, HIGH);
   } else {
     digitalWrite(PINO_ALERTA, LOW);
@@ -74,12 +75,12 @@ void loop() {
 
   Serial.print("Umidade: ");
   Serial.print(umidade);
-  Serial.print("% | Luz: ");
-  Serial.print(luz);
+  Serial.print("% | Caixa: ");
+  Serial.print(temAgua ? "OK" : "VAZIA");
   Serial.print(" | Manual: ");
   Serial.print(manual ? "SIM" : "NAO");
   Serial.print(" | Bomba: ");
-  Serial.println((manual || bombaLigada) ? "LIGADA" : "DESLIGADA");
+  Serial.println((temAgua && (manual || bombaLigada)) ? "LIGADA" : "DESLIGADA");
 
   delay(200);
 }
